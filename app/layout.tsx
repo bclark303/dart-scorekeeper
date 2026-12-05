@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AppBuildBadge } from "@/components/AppBuildBadge";
 import { BoardDeviceReturnControl } from "@/components/BoardDeviceReturnControl";
+import HardwareIdentification from "@/components/HardwareIdentification";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -33,6 +34,7 @@ export default function RootLayout({
         {children}
         <BoardDeviceReturnControl />
         <AppBuildBadge />
+        <HardwareIdentification />
       </body>
     </html>
   );
