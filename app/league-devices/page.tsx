@@ -611,6 +611,7 @@ export default function VenueHardwarePage() {
       url: `${window.location.origin}/board-device#pair=${result.code}`,
     });
     setStatusMessage(`${device.name} is ready to pair.`);
+    requestAnimationFrame(()=>document.getElementById(`device-${device.id}`)?.scrollIntoView({block:"nearest",behavior:"smooth"}));
   }
 
   async function registerDevice(event: FormEvent<HTMLFormElement>) {
@@ -686,17 +687,7 @@ export default function VenueHardwarePage() {
       {errorMessage && <div className="mb-4 rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-100">{errorMessage}</div>}
       {statusMessage && <div className="mb-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm text-emerald-100">{statusMessage}</div>}
 
-      {pairing && (
-        <section className="mb-6 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5">
-          <div className="text-sm font-bold uppercase tracking-wide">Pair {pairing.deviceName}</div>
-          <div className="mt-2 font-mono text-5xl font-black tracking-[0.25em]">{pairing.code}</div>
-          <p className="mt-3 text-sm opacity-80">Enter this code on the scoring device. It expires at {pairingExpiryLabel}.</p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" onClick={() => void navigator.clipboard.writeText(pairing.url)} className="rounded-xl bg-amber-200 px-4 py-2 font-bold text-black">Copy Pairing Link</button>
-            <button type="button" onClick={() => setPairing(null)} className="rounded-xl border border-amber-500/40 px-4 py-2 font-bold">Done</button>
-          </div>
-        </section>
-      )}
+
 
       <section className="mb-6 rounded-2xl border border-[var(--color-panel-border)] bg-[var(--color-panel)] p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -981,6 +972,17 @@ export default function VenueHardwarePage() {
                         <button type="button" disabled={saving || venueArchived || device.status==="retired"} onClick={() => void toggleDevice(device)} className="rounded-lg border border-[var(--color-panel-border)] px-3 py-2 text-sm font-bold disabled:opacity-50">{device.status === "active" ? "Disable" : "Enable"}</button>
                       </div>
                     </div>
+      {pairing?.deviceId === device.id && (
+        <section className="mt-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5">
+          <div className="text-sm font-bold uppercase tracking-wide">Pair {pairing.deviceName}</div>
+          <div className="mt-2 font-mono text-5xl font-black tracking-[0.25em]">{pairing.code}</div>
+          <p className="mt-3 text-sm opacity-80">Enter this code on the scoring device. It expires at {pairingExpiryLabel}.</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" onClick={() => void navigator.clipboard.writeText(pairing.url)} className="rounded-xl bg-amber-200 px-4 py-2 font-bold text-black">Copy Pairing Link</button>
+            <button type="button" onClick={() => setPairing(null)} className="rounded-xl border border-amber-500/40 px-4 py-2 font-bold">Done</button>
+          </div>
+        </section>
+      )}
                     {lifecycleButtons("scorer",device.id,device.name,device.status)}
                     {device.status!=="retired"&&<div className="mt-3 grid gap-2 sm:grid-cols-[1fr_220px_auto]">
                       <input disabled={venueArchived} value={deviceNames[device.id] ?? device.name} onChange={(event) => setDeviceNames((current) => ({ ...current, [device.id]: event.target.value }))} className="rounded-lg border border-[var(--color-panel-border)] bg-[var(--color-panel-soft)] px-3 py-2 disabled:opacity-60" />
