@@ -1,6 +1,6 @@
 import { getRequestSession } from "@/lib/auth/server";
 import { authenticateBoardDeviceCredential } from "@/lib/db/repositories/boardDevices";
-import { displayConnection } from "@/lib/db/repositories/displayEnrollment";
+import { authenticateDisplayCredential } from "@/lib/db/repositories/displayEnrollment";
 import { getIdentification, acknowledgeIdentification, requestIdentification, identificationStatus } from "@/lib/db/repositories/deviceIdentification";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -12,8 +12,8 @@ async function device(request:Request) {
     return {kind:"scorer" as const,id:d.id,name:d.name,boardName:d.boardName,venueName:d.venueName};
   }
   if(token.startsWith("dsd_")) {
-    const {display:d}=await displayConnection(token);
-    return {kind:"display" as const,id:d.id,name:d.name,boardName:d.boardName,venueName:null};
+    const {device:d,boardName,venueName}=await authenticateDisplayCredential(token);
+    return {kind:"display" as const,id:d.id,name:d.name,boardName,venueName};
   }
   throw new Error("Invalid device credential.");
 }
