@@ -405,6 +405,28 @@ export default function VenueHardwarePage() {
     if (next) await assignDevice(next, board.id);
   }
 
+  async function identify(kind:"scorer"|"display"|"all",id?:string) {
+    clearNotices();
+    try {
+      const response=await fetch("/api/hardware-identify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind,id,venueId})});
+      const result=await response.json() as {commandId?:string;targets?:unknown[];error?:string};
+      if(!response.ok||!result.commandId)throw new Error(result.error??"Identification failed.");
+      setStatusMessage("Identification requested. Waiting for device acknowledgement…");
+      const requestedVenue=venueId;
+      const commandId=result.commandId;
+      for(let attempt=0;attempt<5;attempt++){
+        await new Promise(resolve=>setTimeout(resolve,4000));
+        const check=await fetch(`/api/hardware-identify?venueId=${encodeURIComponent(requestedVenue)}&commandId=${encodeURIComponent(commandId)}`,{cache:"no-store"});
+        if(!check.ok)throw new Error("Could not check identification acknowledgement.");
+        const status=await check.json() as {devices:{name:string;acknowledged:boolean;expired:boolean}[]};
+        const acknowledged=status.devices.filter(d=>d.acknowledged);
+        const remaining=status.devices.filter(d=>!d.acknowledged);
+        setStatusMessage(`Identified: ${acknowledged.map(d=>d.name).join(", ")||"none"}.${remaining.length?" No acknowledgement: "+remaining.map(d=>d.name).join(", "):""}`);
+        if(!remaining.length)return;
+      }
+    }catch(error){setErrorMessage(error instanceof Error?error.message:"Identification failed.");}
+  }
+
   async function updateDisplay(id:string,physicalBoardId:string|null) {
     const response=await fetch("/api/display-manager/devices",{method:"PATCH",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({id,venueId,physicalBoardId})});
@@ -885,9 +907,18 @@ export default function VenueHardwarePage() {
             </form>
           </section>
 
+          <section className="mb-6 rounded-2xl border border-[var(--color-panel-border)] bg-[var(--color-panel)] p-5">
+            <h2 className="text-2xl font-black">Displays at {selectedVenue.name}</h2>
+            {displays.map(d=><article key={d.id} className="mt-3 rounded-xl border border-[var(--color-panel-border)] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2"><div><strong>{d.name}</strong> · <span className="font-mono text-xs">DSP-{d.id.slice(0,8).toUpperCase()}</span><p className="text-sm">{boards.find(b=>b.id===d.physicalBoardId)?.name??"Unassigned"} · {d.status}</p></div>
+              <button type="button" disabled={venueArchived||d.status!=="active"} onClick={()=>void identify("display",d.id)} className="rounded-lg border px-3 py-2 font-bold">Identify</button></div>
+            </article>)}
+            {!displays.length&&<p>No displays registered yet.</p>}
+          </section>
           <section className="rounded-2xl border border-[var(--color-panel-border)] bg-[var(--color-panel)] p-5">
             <div>
               <h2 className="text-2xl font-black">Scoring Devices at {selectedVenue.name}</h2>
+              <button type="button" disabled={venueArchived} onClick={()=>void identify("all")} className="mt-2 rounded-lg border px-3 py-2 font-bold">Identify All Devices</button>
               <p className="text-sm text-[var(--color-text-muted)]">A device may serve one board at a time or remain unassigned as a ready spare.</p>
             </div>
             <div className="mt-4 space-y-3">
@@ -906,7 +937,7 @@ export default function VenueHardwarePage() {
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-black">{device.name}</span>
+                          <span className="font-black">{device.name}</span><span className="font-mono text-xs">PAD-{device.id.slice(0,8).toUpperCase()}</span>
                           <span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${device.status === "active" ? "bg-emerald-500/20" : "bg-red-500/20"}`}>{device.status}</span>
                           {saving && <span className="text-xs text-[var(--color-text-muted)]">Saving…</span>}
                         </div>
@@ -925,6 +956,7 @@ export default function VenueHardwarePage() {
                         </div>
                       </div>
                       <div className="flex gap-2">
+                        <button type="button" disabled={saving || device.status !== "active" || venueArchived} onClick={()=>void identify("scorer",device.id)} className="rounded-lg border px-3 py-2 font-bold">Identify</button>
                         <button type="button" disabled={saving || device.status !== "active" || venueArchived} onClick={() => void pairExisting(device)} className="rounded-lg border border-[var(--color-panel-border)] px-3 py-2 text-sm font-bold disabled:opacity-50">{pairingDeviceId === device.id ? "Pairing…" : "Pair / Re-pair"}</button>
                         <button type="button" disabled={saving || venueArchived} onClick={() => void toggleDevice(device)} className="rounded-lg border border-[var(--color-panel-border)] px-3 py-2 text-sm font-bold disabled:opacity-50">{device.status === "active" ? "Disable" : "Enable"}</button>
                       </div>
