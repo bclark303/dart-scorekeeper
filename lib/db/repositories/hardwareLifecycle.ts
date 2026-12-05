@@ -41,7 +41,19 @@ export async function changeHardwareLifecycle(input:{venueId:string;userId:strin
       }
     }else if(scorer){
       if(input.action==="delete"){
-        if(scorer.lastSeenAt!==null||scorer.physicalBoardId||metadata.some(r=>r.key==="board-device-pair-device:"+scorer.id))throw new Error("This scorer has been connected, assigned or paired. Retire it instead.");
+        if(scorer.lastSeenAt!=null)throw new Error("This scorer has previously connected. Retire it to preserve its record.");
+        // A registration or unused pairing code is not evidence of scoring activity.
+        // Remove pending pairing records and identification commands atomically.
+        const pairingKey="board-device-pair-device:"+scorer.id;
+        const pendingCode=metadata.find(r=>r.key===pairingKey)?.value;
+        for(const row of metadata){
+          let belongs=row.key===pairingKey||row.key==="hardware-identify:scorer:"+scorer.id;
+          if(row.key.startsWith("board-device-pair:")){
+            try{belongs=belongs||JSON.parse(row.value).deviceId===scorer.id;}catch{/* malformed pairing */}
+            if(pendingCode&&row.key==="board-device-pair:"+pendingCode)belongs=true;
+          }
+          if(belongs)await tx.delete(appMetadata).where(eq(appMetadata.key,row.key));
+        }
         await tx.delete(boardDevices).where(eq(boardDevices.id,scorer.id));
       }else{
         await tx.update(boardDevices).set({status:input.action==="retire"?"retired":"active",physicalBoardId:null,updatedAt:now}).where(eq(boardDevices.id,scorer.id));
