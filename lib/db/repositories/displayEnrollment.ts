@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto
 import { and, eq } from "drizzle-orm";
 import { getDatabase } from "@/lib/db/client";
 import { appMetadata } from "@/lib/db/schema";
-import { physicalBoards } from "@/lib/db/venue-schema";
+import { venues, physicalBoards } from "@/lib/db/venue-schema";
 import { requireVenueAdminForUser } from "@/lib/db/repositories/venueHardware";
 import { getBoardDeviceAssignment } from "@/lib/db/repositories/fixtureBoardDevices";
 import { getLeagueMatchAfterAuthorization } from "@/lib/db/repositories/leagueMatches";
@@ -80,11 +80,17 @@ export async function claimDisplayEnrollment(input: { pin: string; userId: strin
   return { id, name, physicalBoardId: board.id };
 }
 
-export async function displayConnection(credential: string) {
+export async function authenticateDisplayCredential(credential: string) {
   const match = /^dsd_([a-f0-9]{32})\.[A-Za-z0-9_-]{20,}$/.exec(credential);
   if (!match) throw new Error("Invalid display credential.");
   const device = await load<Registration>(registrationKey(match[1]));
   if (!device || device.status !== "active" || !equal(hash(credential), device.credentialHash)) throw new Error("Display not registered.");
+  const [venue] = await getDatabase().select({name:venues.name}).from(venues).where(eq(venues.id,device.venueId)).limit(1);
+  const [board] = device.physicalBoardId ? await getDatabase().select({name:physicalBoards.name,venueId:physicalBoards.venueId}).from(physicalBoards).where(eq(physicalBoards.id,device.physicalBoardId)).limit(1) : [];
+  return {device,venueName:venue?.name??null,boardName:board?.venueId===device.venueId?board.name:null};
+}
+export async function displayConnection(credential: string) {
+  const {device}=await authenticateDisplayCredential(credential);
   if (!device.physicalBoardId) return { display: { id: device.id, name: device.name, boardNumber: null, boardName: null }, assignment: null, match: null };
   const board = await getDatabase().select().from(physicalBoards).where(eq(physicalBoards.id, device.physicalBoardId)).limit(1);
   if (!board[0] || board[0].venueId !== device.venueId) throw new Error("Display board is unavailable.");
