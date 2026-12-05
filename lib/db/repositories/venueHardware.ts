@@ -19,7 +19,7 @@ function asVenueStatus(value: string): VenueStatus {
 }
 
 function asBoardStatus(value: string): PhysicalBoardStatus {
-  return value === "out_of_service" ? "out_of_service" : "active";
+  return value === "retired" ? "retired" : value === "out_of_service" ? "out_of_service" : "active";
 }
 
 function summarizeVenue(row: typeof venues.$inferSelect): VenueSummary {
