@@ -1,8 +1,8 @@
 import type { LeagueMatchSummary } from "./matchContracts";
 
 export type VenueStatus = "active" | "archived";
-export type PhysicalBoardStatus = "active" | "out_of_service";
-export type BoardDeviceStatus = "active" | "disabled";
+export type PhysicalBoardStatus = "active" | "out_of_service" | "retired";
+export type BoardDeviceStatus = "active" | "disabled" | "retired";
 
 export type VenueSummary = {
   id: string;
