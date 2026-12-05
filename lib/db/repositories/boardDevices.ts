@@ -39,7 +39,7 @@ export class BoardDeviceAssignmentError extends Error {
 }
 
 function asStatus(value: string): BoardDeviceStatus {
-  if (value === "active" || value === "disabled") return value;
+  if (value === "active" || value === "disabled" || value === "retired") return value;
   throw new Error(`Unsupported board device status: ${value}`);
 }
 
@@ -129,7 +129,7 @@ async function physicalBoardForInput(input: {
       .from(physicalBoards)
       .where(eq(physicalBoards.id, input.physicalBoardId))
       .limit(1);
-    if (!board || board.venueId !== input.venueId) {
+    if (!board || board.venueId !== input.venueId || board.status === "retired") {
       throw new Error("The selected physical board does not belong to this venue.");
     }
     return board;
@@ -148,7 +148,7 @@ async function physicalBoardForInput(input: {
       boards = await bootstrapEmptyVenueBoards(input.venueId, input.boardNumber);
       match = boards.find((candidate) => candidate.boardNumber === input.boardNumber);
     }
-    if (!match) throw new Error(`Board ${input.boardNumber} is not configured at this venue.`);
+    if (!match || match.status === "retired") throw new Error(`Board ${input.boardNumber} is not configured at this venue.`);
     return match;
   }
   return undefined;
@@ -287,6 +287,7 @@ export async function updateBoardDeviceForUser(input: {
   if (!existing) throw new Error("Board device was not found.");
   await requireVenueAdminForUser(existing.venueId, input.userId);
 
+  if(existing.status==="retired")throw new Error("Restore this scorer first.");
   const name = input.name === undefined ? existing.name : input.name.trim();
   const status = input.status ?? asStatus(existing.status);
   if (!name || name.length > 80) throw new Error("Device name must be 1-80 characters.");
