@@ -15,7 +15,7 @@ const equal = (a: string, b: string) => {
   return aa.length === bb.length && timingSafeEqual(aa, bb);
 };
 type Enrollment = { pin: string; verifierHash: string; expiresAt: number; credential?: string; deviceId?: string };
-type Registration = { id: string; venueId: string; physicalBoardId: string | null; name: string; credentialHash: string; status: "active" | "disabled"; updatedAt: number };
+type Registration = { id: string; venueId: string; physicalBoardId: string | null; name: string; credentialHash: string; status: "active" | "disabled" | "retired"; updatedAt: number };
 const registrationKey = (id: string) => `display-device:${id}`;
 
 async function load<T>(name: string): Promise<T | null> {
@@ -52,7 +52,7 @@ export async function claimDisplayEnrollment(input: { pin: string; userId: strin
   if (!/^\d{6}$/.test(input.pin)) throw new Error("Enter a six-digit PIN.");
   await requireVenueAdminForUser(input.venueId, input.userId);
   const [board] = await getDatabase().select({ id: physicalBoards.id }).from(physicalBoards)
-    .where(and(eq(physicalBoards.id, input.physicalBoardId), eq(physicalBoards.venueId, input.venueId))).limit(1);
+    .where(and(eq(physicalBoards.id, input.physicalBoardId), eq(physicalBoards.venueId, input.venueId),eq(physicalBoards.status,"active"))).limit(1);
   if (!board) throw new Error("Selected board is not in the venue.");
   const name = input.name.trim();
   if (!name || name.length > 80) throw new Error("Display name must be 1–80 characters.");
@@ -107,7 +107,7 @@ export async function displayConnection(credential: string) {
 
 export type ManagedDisplay = {
   id: string; name: string; venueId: string; physicalBoardId: string | null;
-  status: "active" | "disabled"; updatedAt: number;
+  status: "active" | "disabled" | "retired"; updatedAt: number;
 };
 
 export async function listDisplaysForVenue(input: { venueId: string; userId: string }) {
@@ -127,17 +127,18 @@ export async function listDisplaysForVenue(input: { venueId: string; userId: str
 
 export async function updateDisplayForUser(input: {
   id: string; userId: string; venueId: string;
-  physicalBoardId?: string | null; status?: "active" | "disabled";
+  physicalBoardId?: string | null; status?: "active" | "disabled" | "retired";
 }) {
   await requireVenueAdminForUser(input.venueId, input.userId);
   const current = await load<Registration>(registrationKey(input.id));
   if (!current || current.venueId !== input.venueId) throw new Error("Display not found at this venue.");
+  if(current.status==="retired")throw new Error("Restore this display first.");
   let physicalBoardId = current.physicalBoardId;
   if (input.physicalBoardId !== undefined) {
     physicalBoardId = input.physicalBoardId;
     if (physicalBoardId !== null) {
       const [board] = await getDatabase().select({ id: physicalBoards.id }).from(physicalBoards)
-        .where(and(eq(physicalBoards.id, physicalBoardId), eq(physicalBoards.venueId, input.venueId))).limit(1);
+        .where(and(eq(physicalBoards.id, physicalBoardId), eq(physicalBoards.venueId, input.venueId),eq(physicalBoards.status,"active"))).limit(1);
       if (!board) throw new Error("Board does not belong to this venue.");
     }
   }
