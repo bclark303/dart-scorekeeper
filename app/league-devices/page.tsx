@@ -15,7 +15,7 @@ import type {
 type ActiveAllocation = {slotId:string;boardName:string;physicalBoardId:string|null;gameNightId:string;nightName:string;nightStatus:string};
 type ActiveMatch = { id:string; boardName:string; physicalBoardId:string|null; gameNightId:string; nightName:string; teamA:string; teamB:string; startedAt:number|null; updatedAt:number };
 
-type ManagedDisplay = { id: string; name: string; venueId: string; physicalBoardId: string | null; status: "active" | "disabled"; updatedAt: number };
+type ManagedDisplay = { id: string; name: string; venueId: string; physicalBoardId: string | null; status: "active" | "disabled" | "retired"; updatedAt: number };
 
 type Pairing = {
   deviceId: string;
@@ -405,6 +405,23 @@ export default function VenueHardwarePage() {
     if (next) await assignDevice(next, board.id);
   }
 
+  async function lifecycle(kind:"board"|"scorer"|"display",id:string,name:string,action:"retire"|"delete"|"restore"){
+    if(action!=="restore"&&!window.confirm(`${action==="delete"?"Permanently delete":"Retire"} ${name}? Historical records must be preserved.`))return;
+    clearNotices();
+    try{
+      const response=await fetch("/api/hardware-lifecycle",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({venueId,kind,id,action})});
+      const result=await response.json() as {error?:string};
+      if(!response.ok)throw new Error(result.error??"Hardware action failed.");
+      await loadHardware(leagueId,venueId);
+      setStatusMessage(`${name}: ${action==="delete"?"deleted":action==="retire"?"retired":"restored"}.`);
+    }catch(error){setErrorMessage(error instanceof Error?error.message:"Hardware action failed.");}
+  }
+  function lifecycleButtons(kind:"board"|"scorer"|"display",id:string,name:string,status:string){
+    return <div className="mt-2 flex flex-wrap gap-2">
+      <button type="button" disabled={venueArchived} onClick={()=>void lifecycle(kind,id,name,status==="retired"?"restore":"retire")} className="rounded-lg border border-amber-500/50 px-3 py-2 text-sm font-bold">{status==="retired"?"Restore retired":"Retire"}</button>
+      <button type="button" disabled={venueArchived} onClick={()=>void lifecycle(kind,id,name,"delete")} className="rounded-lg border border-red-500/50 px-3 py-2 text-sm font-bold text-red-400">Delete</button>
+    </div>;
+  }
   async function identify(kind:"scorer"|"display"|"all",id?:string) {
     clearNotices();
     try {
@@ -792,7 +809,7 @@ export default function VenueHardwarePage() {
               <div className="text-xs text-[var(--color-text-muted)]">{match.nightName} · Last update {new Date(match.updatedAt).toLocaleString()}</div>
             </div>
             <button type="button" disabled={Boolean(endingMatch)} onClick={()=>void endStaleMatch(match)}
-              className="rounded-lg border border-red-500/50 px-3 py-2 text-sm font-bold text-red-300 disabled:opacity-50">{endingMatch===match.id?"Ending…":"End & release board"}</button>
+              className="rounded-lg border border-red-500/50 px-3 py-2 text-sm font-bold text-red-300 disabled:opacity-50">{endingMatch===match.id?"Cancelling…":"Cancel Game & Release Board"}</button>
           </div>)}
           {activeMatches.length===0 && <p className="text-sm text-[var(--color-text-muted)]">No active match sessions at this venue.</p>}
           <h3 className="pt-3 text-lg font-black">Boards reserved by active Game Nights</h3>
@@ -849,11 +866,12 @@ export default function VenueHardwarePage() {
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         <div className="font-black">Board {board.boardNumber}</div>
-                        <div className="text-xs text-[var(--color-text-muted)]">{board.status === "active" ? "Available for play" : "Out of service"}</div>
+                        <div className="text-xs text-[var(--color-text-muted)]">{board.status === "retired" ? "Retired" : board.status === "active" ? "Available for play" : "Out of service"}</div>
                       </div>
-                      <button type="button" disabled={saving || venueArchived} onClick={() => void saveBoard(board, board.status === "active" ? "out_of_service" : "active")} className="rounded-lg border border-[var(--color-panel-border)] px-3 py-2 text-xs font-bold disabled:opacity-50">{board.status === "active" ? "Mark Out of Service" : "Restore"}</button>
+                      <button type="button" disabled={saving || venueArchived || board.status==="retired"} onClick={() => void saveBoard(board, board.status === "active" ? "out_of_service" : "active")} className="rounded-lg border border-[var(--color-panel-border)] px-3 py-2 text-xs font-bold disabled:opacity-50">{board.status === "active" ? "Mark Out of Service" : "Restore"}</button>
                     </div>
-                    <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto]">
+                    {lifecycleButtons("board",board.id,board.name,board.status)}
+                    {board.status!=="retired"&&<><div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto]">
                       <input disabled={venueArchived} value={boardNames[board.id] ?? board.name} onChange={(event) => setBoardNames((current) => ({ ...current, [board.id]: event.target.value }))} className="rounded-lg border border-[var(--color-panel-border)] bg-[var(--color-panel-soft)] px-3 py-2 disabled:opacity-60" />
                       <button type="button" disabled={savingBoardIds.has(board.id) || venueArchived} onClick={() => void saveBoard(board)} className="rounded-lg bg-[var(--color-panel-soft)] px-3 py-2 font-bold disabled:opacity-50">Save Name</button>
                     </div>
@@ -861,7 +879,7 @@ export default function VenueHardwarePage() {
                       <span className="mb-1 block text-xs font-bold">Scorer for this board</span>
                       <select value={scorer?.id ?? ""} disabled={saving || venueArchived} onChange={(event) => void setBoardScorer(board, event.target.value)} className="w-full rounded-lg border border-[var(--color-panel-border)] bg-[var(--color-panel-soft)] px-3 py-2 disabled:opacity-60">
                         <option value="">No scorer assigned</option>
-                        {devices.map((device) => (
+                        {devices.filter(d=>d.status!=="retired").map((device) => (
                           <option key={device.id} value={device.id}>
                             {device.name}{device.physicalBoardId && device.physicalBoardId !== board.id ? ` — move from ${device.boardName}` : device.status === "disabled" ? " — disabled" : ""}
                           </option>
@@ -878,7 +896,7 @@ export default function VenueHardwarePage() {
                         disabled={displayBusy||venueArchived} onChange={e=>void setBoardDisplay(board,e.target.value)}
                         className="w-full rounded-lg border border-[var(--color-panel-border)] bg-[var(--color-panel-soft)] px-3 py-2">
                         <option value="">No display assigned</option>
-                        {displays.map(d=><option key={d.id} value={d.id}>{d.name}{d.physicalBoardId && d.physicalBoardId!==board.id?" — move from another board":""}{d.status==="disabled"?" — disabled":""}</option>)}
+                        {displays.filter(d=>d.status!=="retired").map(d=><option key={d.id} value={d.id}>{d.name}{d.physicalBoardId && d.physicalBoardId!==board.id?" — move from another board":""}{d.status==="disabled"?" — disabled":""}</option>)}
                       </select>
                     </label>
                     <button type="button" disabled={venueArchived} onClick={()=>setPairDisplayBoard(board)}
@@ -895,6 +913,7 @@ export default function VenueHardwarePage() {
                         · {scorer.status === "active" ? "Enabled" : "Disabled"} · {seenLabel(scorer.lastSeenAt)}{savingDeviceIds.has(scorer.id) ? " · Saving…" : ""}
                       </div>
                     )}
+                    </>}
                   </article>
                 );
               })}
@@ -912,6 +931,7 @@ export default function VenueHardwarePage() {
             {displays.map(d=><article key={d.id} className="mt-3 rounded-xl border border-[var(--color-panel-border)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2"><div><strong>{d.name}</strong> · <span className="font-mono text-xs">DSP-{d.id.slice(0,8).toUpperCase()}</span><p className="text-sm">{boards.find(b=>b.id===d.physicalBoardId)?.name??"Unassigned"} · {d.status}</p></div>
               <button type="button" disabled={venueArchived||d.status!=="active"} onClick={()=>void identify("display",d.id)} className="rounded-lg border px-3 py-2 font-bold">Identify</button></div>
+              {lifecycleButtons("display",d.id,d.name,d.status)}
             </article>)}
             {!displays.length&&<p>No displays registered yet.</p>}
           </section>
@@ -958,17 +978,18 @@ export default function VenueHardwarePage() {
                       <div className="flex gap-2">
                         <button type="button" disabled={saving || device.status !== "active" || venueArchived} onClick={()=>void identify("scorer",device.id)} className="rounded-lg border px-3 py-2 font-bold">Identify</button>
                         <button type="button" disabled={saving || device.status !== "active" || venueArchived} onClick={() => void pairExisting(device)} className="rounded-lg border border-[var(--color-panel-border)] px-3 py-2 text-sm font-bold disabled:opacity-50">{pairingDeviceId === device.id ? "Pairing…" : "Pair / Re-pair"}</button>
-                        <button type="button" disabled={saving || venueArchived} onClick={() => void toggleDevice(device)} className="rounded-lg border border-[var(--color-panel-border)] px-3 py-2 text-sm font-bold disabled:opacity-50">{device.status === "active" ? "Disable" : "Enable"}</button>
+                        <button type="button" disabled={saving || venueArchived || device.status==="retired"} onClick={() => void toggleDevice(device)} className="rounded-lg border border-[var(--color-panel-border)] px-3 py-2 text-sm font-bold disabled:opacity-50">{device.status === "active" ? "Disable" : "Enable"}</button>
                       </div>
                     </div>
-                    <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_220px_auto]">
+                    {lifecycleButtons("scorer",device.id,device.name,device.status)}
+                    {device.status!=="retired"&&<div className="mt-3 grid gap-2 sm:grid-cols-[1fr_220px_auto]">
                       <input disabled={venueArchived} value={deviceNames[device.id] ?? device.name} onChange={(event) => setDeviceNames((current) => ({ ...current, [device.id]: event.target.value }))} className="rounded-lg border border-[var(--color-panel-border)] bg-[var(--color-panel-soft)] px-3 py-2 disabled:opacity-60" />
                       <select value={device.physicalBoardId ?? ""} disabled={saving || venueArchived} onChange={(event) => void assignDevice(device, event.target.value || null)} className="rounded-lg border border-[var(--color-panel-border)] bg-[var(--color-panel-soft)] px-3 py-2 disabled:opacity-60">
                         <option value="">Spare / unassigned</option>
-                        {boards.map((board) => <option key={board.id} value={board.id}>{board.name}{deviceByBoard.get(board.id) && deviceByBoard.get(board.id)?.id !== device.id ? ` — replace ${deviceByBoard.get(board.id)?.name}` : ""}</option>)}
+                        {boards.filter(b=>b.status!=="retired").map((board) => <option key={board.id} value={board.id}>{board.name}{deviceByBoard.get(board.id) && deviceByBoard.get(board.id)?.id !== device.id ? ` — replace ${deviceByBoard.get(board.id)?.name}` : ""}</option>)}
                       </select>
                       <button type="button" disabled={saving || venueArchived} onClick={() => void saveDeviceName(device)} className="rounded-lg bg-[var(--color-panel-soft)] px-3 py-2 font-bold disabled:opacity-50">Save Name</button>
-                    </div>
+                    </div>}
                   </article>
                 );
               })}
