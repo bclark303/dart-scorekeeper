@@ -45,6 +45,7 @@ export default function GameNightSetupPage() {
     settings: GameNightSettingsSummary;
   } | null>(null);
   const [working, setWorking] = useState(false);
+  const [liveDraft,setLiveDraft]=useState<{nightId:string;score:number}|null>(null);
   const [statusMessage, setStatusMessage] = useState("");
 
   const storedSettings = workspace.night
@@ -73,6 +74,18 @@ export default function GameNightSetupPage() {
     });
   }
 
+  const liveScore=liveDraft?.nightId===workspace.night?.id?liveDraft?.score??storedSettings.dummyScore:storedSettings.dummyScore;
+  async function saveLiveDummy(){
+    if(!workspace.night||workspace.night.status!=="active"||working)return;
+    if(!window.confirm("Apply dummy scoring to all unstarted and future matches? Current and completed matches remain unchanged."))return;
+    setWorking(true);workspace.setErrorMessage("");setStatusMessage("");
+    try{
+      const response=await fetch("/api/leagues/game-nights",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"liveDummyScore",gameNightId:workspace.night.id,dummyScore:liveScore})});
+      const result=await response.json() as {gameNight?:GameNightSummary;error?:string};
+      if(!response.ok||!result.gameNight)throw new Error(result.error??"Could not save dummy rules.");
+      workspace.applyNight(result.gameNight);setLiveDraft(null);setStatusMessage("Dummy scoring updated for unstarted and future matches only.");
+    }catch(error){workspace.setErrorMessage(error instanceof Error?error.message:"Could not save dummy rules.");}finally{setWorking(false);}
+  }
   async function saveRules() {
     if (!workspace.night || rulesLocked) return;
     setWorking(true);
@@ -148,10 +161,10 @@ export default function GameNightSetupPage() {
             </p>
           </div>
           <Link
-            href="/game-night-templates"
+            href={`/game-night-templates?leagueId=${encodeURIComponent(workspace.leagueId)}`}
             className="rounded-xl border border-[var(--color-panel-border)] bg-[var(--color-panel)] px-4 py-2.5 text-sm font-black"
           >
-            Rules Templates
+            Edit League Defaults
           </Link>
         </header>
 
@@ -243,8 +256,7 @@ export default function GameNightSetupPage() {
 
               {rulesLocked ? (
                 <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
-                  Rules are locked because this Game Night is already active or closed.
-                  You can still review the saved format below.
+                  The original setup is locked to preserve match history. League defaults can be edited at any time.
                 </div>
               ) : hasUnsavedChanges ? (
                 <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
@@ -258,6 +270,14 @@ export default function GameNightSetupPage() {
               )}
             </section>
 
+            <Link href={`/game-night-templates?leagueId=${encodeURIComponent(workspace.leagueId)}&sourceNightId=${encodeURIComponent(workspace.night.id)}`} className="inline-block rounded-xl border border-[var(--color-panel-border)] px-4 py-3 font-bold">Use This Night’s Rules as League Defaults →</Link>
+            {workspace.night.status==="active"&&<section className="rounded-2xl border border-[var(--color-panel-border)] bg-[var(--color-panel)] p-5">
+              <h2 className="text-xl font-black">Live Dummy Scoring</h2>
+              <p className="mt-2 text-sm text-[var(--color-text-muted)]">Changes apply to unstarted matches and future rounds. Current and completed matches retain their original rules.</p>
+              <label className="mt-4 block text-sm font-bold">Scoring method<select disabled={working} value={liveScore===0?"half":"fixed"} onChange={e=>setLiveDraft({nightId:workspace.night!.id,score:e.target.value==="half"?0:60})} className="ml-2 rounded-lg border bg-[var(--color-panel-soft)] p-2"><option value="half">Half of actual score</option><option value="fixed">Fixed score</option></select></label>
+              {liveScore>0&&<label className="mt-3 block text-sm font-bold">Fixed score<input type="number" min={1} max={180} disabled={working} value={liveScore} onChange={e=>setLiveDraft({nightId:workspace.night!.id,score:Math.max(1,Math.min(180,Number(e.target.value)||1))})} className="ml-2 rounded-lg border bg-[var(--color-panel-soft)] p-2"/></label>}
+              <button type="button" disabled={working} onClick={()=>void saveLiveDummy()} className="mt-4 rounded-xl bg-[var(--color-primary)] px-4 py-3 font-bold text-white">Apply to Unstarted Matches</button>
+            </section>}
             <fieldset
               disabled={rulesLocked || working}
               className="min-w-0 border-0 p-0 disabled:opacity-75"
