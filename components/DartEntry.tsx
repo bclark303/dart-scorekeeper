@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { DartThrow, FinishRule, Turn, getCheckoutSuggestion } from "@/lib/scoring";
 import { getDartLabel } from "@/lib/darts";
-import { evaluateX01Turn } from "@/lib/x01Engine";
+import { completeUnenteredDarts, evaluateX01Turn } from "@/lib/x01Engine";
 import type { ScoringViewSessionState } from "@/lib/types";
 
 type DartEntryProps = {
@@ -626,11 +626,8 @@ export function DartEntry({
   }
 
   async function handleSubmitTurn() {
-    if (currentDarts.length === 0) {
-      return;
-    }
-
-    const submitted = await submitDartTurn(currentDarts);
+    const completed=completeUnenteredDarts(currentDarts,currentScore,finishRule,()=>getRandomId());
+    const submitted = await submitDartTurn(completed);
     if (submitted === false) return;
     setCurrentDarts([]);
 
@@ -1153,7 +1150,7 @@ export function DartEntry({
 
         <button
           onClick={handleSubmitTurn}
-          disabled={currentDarts.length === 0}
+          disabled={isLegComplete || isMatchComplete || isCurrentThrowerDummy}
           className={`w-full rounded-xl bg-[var(--color-success)] hover:bg-[var(--color-success-hover)] disabled:opacity-40 font-bold ${isFullscreen
             ? "p-5 text-2xl"
             : compact
@@ -1161,7 +1158,7 @@ export function DartEntry({
               : "p-3 text-lg"
             }`}
         >
-          {currentDarts.length === 0 ? "Submit Turn" : `Submit ${turnTotal}`}
+          {currentDarts.length === 0 ? "Submit 0 (3 misses)" : `Submit ${turnTotal}`}
         </button>
 
         <button
@@ -1365,10 +1362,10 @@ export function DartEntry({
                       <button
                         type="button"
                         onClick={handleSubmitTurn}
-                        disabled={currentDarts.length === 0}
+                        disabled={isLegComplete || isMatchComplete || isCurrentThrowerDummy}
                         className="col-span-2 rounded-xl bg-[var(--color-success)] px-2 py-3 text-xl font-black hover:bg-[var(--color-success-hover)] disabled:opacity-40"
                       >
-                        {currentDarts.length === 0 ? "Submit" : `Submit ${turnTotal}`}
+                        {currentDarts.length === 0 ? "Submit 0" : `Submit ${turnTotal}`}
                       </button>
 
                       <button
