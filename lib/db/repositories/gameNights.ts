@@ -470,6 +470,7 @@ export async function updateGameNightSettingsForUser(
 ): Promise<GameNightSummary> {
   const context = await getGameNightContext(input.gameNightId);
   await requireLeagueAdmin(context.leagueId, input.userId);
+  if (["active", "completed", "cancelled"].includes(context.status)) throw new Error("Historical or active Game Night setup is locked. Edit League Rules or use a live rule adjustment instead.");
   const now = input.now ?? Date.now();
 
   await getDatabase()
