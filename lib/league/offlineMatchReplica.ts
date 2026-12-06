@@ -84,6 +84,7 @@ function applyScore(
   );
   if (!currentMember) throw new Error("Current thrower could not be resolved.");
 
+  if(currentMember.isDummy&&(currentTeam.score<=100||request.scoreEntered>=currentTeam.score))request={...request,scoreEntered:0,dartsThrown:3,darts:undefined,checkoutConfirmed:false};
   const evaluation = evaluateX01Turn({
     scoreBefore: currentTeam.score,
     scoreEntered: request.scoreEntered,
