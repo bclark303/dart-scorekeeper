@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
-import { scoreTurn } from "@/lib/scoring";
-import { evaluateX01Turn, X01RuleError } from "@/lib/x01Engine";
+import { scoreTurn, getCheckoutSuggestion } from "@/lib/scoring";
+import { completeUnenteredDarts, evaluateX01Turn, X01RuleError } from "@/lib/x01Engine";
 
 function run() {
   const player = { id: "p1", name: "Player 1", score: 50 };
@@ -85,6 +85,15 @@ function run() {
     (error: unknown) => error instanceof X01RuleError && /total does not match/.test(error.message),
   );
 
+  const single={id:"s20",segment:20,multiplier:1,score:20} as const;
+  const padded=completeUnenteredDarts([single],501,"double_out",i=>`miss-${i}`);
+  assert.deepEqual(padded.map(d=>d.score),[20,0,0]);
+  assert.equal(completeUnenteredDarts([],501,"double_out",i=>`miss-${i}`).length,3);
+  assert.equal(completeUnenteredDarts([{id:"d20",segment:20,multiplier:2,score:40}],40,"double_out",i=>`miss-${i}`).length,1);
+  assert.equal(completeUnenteredDarts([single],20,"double_out",i=>`miss-${i}`).length,1);
+  assert.ok(getCheckoutSuggestion(39));
+  assert.equal(getCheckoutSuggestion(169),null);
+  assert.equal(getCheckoutSuggestion(1),null);
   console.log("Shared X01 rules engine contract test passed.");
 }
 
