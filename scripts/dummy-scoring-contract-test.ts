@@ -59,6 +59,10 @@ function run() {
   assert.equal(configuredHalf.rule, "half_actual");
   assert.equal(configuredHalf.scoreEntered, 30);
 
+  for(const remainingScore of [100,99,40,2])assert.equal(calculateConfiguredDummyTurn({dummyScore:45,partnerTurn:null,remainingScore}).scoreEntered,0);
+  assert.equal(calculateConfiguredDummyTurn({dummyScore:45,partnerTurn:null,remainingScore:101}).scoreEntered,45);
+  assert.equal(calculateConfiguredDummyTurn({dummyScore:120,partnerTurn:null,remainingScore:120}).scoreEntered,0);
+  assert.equal(calculateConfiguredDummyTurn({dummyScore:0,partnerTurn:{scoreEntered:60},remainingScore:100}).scoreEntered,0);
   console.log("Dummy scoring contract test passed.");
 }
 
