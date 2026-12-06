@@ -53,6 +53,7 @@ function normalizeDummySubmission(
 
   const calculated = calculateConfiguredDummyTurn({
     dummyScore: match.dummyScore,
+    remainingScore: currentTeam.score,
     partnerTurn: partnerTurn
       ? {
           scoreEntered: partnerTurn.scoreEntered,
@@ -65,10 +66,8 @@ function normalizeDummySubmission(
     ...input,
     scoreEntered: calculated.scoreEntered,
     dartsThrown: calculated.dartsThrown,
-    // Automatic dummy turns have no literal final dart to confirm. Treat an
-    // exact automatic finish as a valid checkout while still allowing the X01
-    // engine to enforce all normal bust/remainder rules.
-    checkoutConfirmed: true,
+    // A dummy can never finish a leg.
+    checkoutConfirmed: false,
     // A dummy's synthetic score is not real dartboard history.
     darts: undefined,
   };
