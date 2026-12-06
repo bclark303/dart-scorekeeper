@@ -24,11 +24,15 @@ export function GameNightRulesPanel({
   setSettings,
   disabled,
   onSave,
+  saveLabel="Save Rules",
+  defaultsMode=false,
 }: {
   settings: GameNightSettingsSummary;
   setSettings: Dispatch<SetStateAction<GameNightSettingsSummary>>;
   disabled: boolean;
   onSave: () => void;
+  saveLabel?: string;
+  defaultsMode?: boolean;
 }) {
   const dummyScoringRule = getDummyScoringRule(settings.dummyScore);
   const teamCountMode = settings.teamCountMode ?? "manual";
@@ -45,7 +49,7 @@ export function GameNightRulesPanel({
   return (
     <section className="rounded-2xl border border-[var(--color-panel-border)] bg-[var(--color-panel)] p-5">
       <div>
-        <h2 className="text-xl font-bold">League Night Rules</h2>
+        <h2 className="text-xl font-bold">{defaultsMode?"League Defaults":"League Night Rules"}</h2>
         <p className="mt-1 text-sm text-[var(--color-text-muted)]">
           Team construction, X01 match rules, and physical board behavior are
           configured separately.
@@ -363,11 +367,10 @@ export function GameNightRulesPanel({
         onClick={onSave}
         className="mt-5 rounded-xl bg-[var(--color-primary)] px-4 py-2.5 font-bold text-white disabled:opacity-50"
       >
-        Save Rules
+        {saveLabel}
       </button>
       <p className="mt-2 text-xs text-[var(--color-text-muted)]">
-        Saving rules recalculates any Auto layout fields from the current check-in
-        count and clears board pairings so they can be rebuilt safely.
+        {defaultsMode?"New Game Nights inherit these defaults. Existing nights and match history stay unchanged.":"Saving rules recalculates any Auto layout fields from the current check-in count and clears board pairings so they can be rebuilt safely."}
       </p>
     </section>
   );
