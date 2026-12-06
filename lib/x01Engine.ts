@@ -192,3 +192,13 @@ export function evaluateX01Turn(input: {
     needsDoubleOutConfirmation: true,
   };
 }
+
+/** Complete a submitted non-terminal graphical turn with explicit misses. */
+export function completeUnenteredDarts(darts:X01DartInput[],scoreBefore:number,finishRule:X01FinishRule,makeId:(index:number)=>string):X01DartInput[]{
+  if(darts.length>3)throw new X01RuleError("A turn has at most three darts.");
+  if(darts.length>0){
+    const evaluation=evaluateX01Turn({scoreBefore,scoreEntered:darts.reduce((sum,d)=>sum+d.score,0),finishRule,dartsThrown:darts.length as 1|2|3,darts});
+    if(evaluation.isCheckout||evaluation.isBust)return darts;
+  }
+  return [...darts,...Array.from({length:3-darts.length},(_,i):X01DartInput=>({id:makeId(darts.length+i),segment:"miss",multiplier:0,score:0}))];
+}
