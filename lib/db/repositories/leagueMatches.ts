@@ -562,6 +562,7 @@ export async function submitLeagueMatchTurnAfterAuthorization(input: {
     }
   }
 
+  if(currentMember.isDummy&&(scoreBefore<=100||input.scoreEntered>=scoreBefore))input={...input,scoreEntered:0,dartsThrown:3,darts:undefined,checkoutConfirmed:false};
   let evaluation;
   try {
     evaluation = evaluateX01Turn({
