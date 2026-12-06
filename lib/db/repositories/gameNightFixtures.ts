@@ -309,6 +309,19 @@ export async function updateGameNightSettingsForUser(
   return getGameNightForUser(input.gameNightId, input.userId);
 }
 
+export async function updateLiveDummyScoreForUser(input:{gameNightId:string;userId:string;dummyScore:number}) {
+  await requireAdmin(input.gameNightId,input.userId);
+  if(!Number.isInteger(input.dummyScore)||input.dummyScore<0||input.dummyScore>180)throw new Error("Dummy score must be 0–180.");
+  const now=Date.now();
+  await getDatabase().transaction(async tx=>{
+    const [night]=await tx.select({status:gameNights.status}).from(gameNights).where(eq(gameNights.id,input.gameNightId)).limit(1);
+    if(night?.status!=="active")throw new Error("Live adjustments require an active Game Night.");
+    await tx.update(gameNightSettings).set({dummyScore:input.dummyScore,updatedAt:now}).where(eq(gameNightSettings.gameNightId,input.gameNightId));
+    await tx.update(leagueMatchSessions).set({dummyScore:input.dummyScore,updatedAt:now}).where(and(eq(leagueMatchSessions.gameNightId,input.gameNightId),eq(leagueMatchSessions.status,"scheduled")));
+  });
+  return getGameNightForUser(input.gameNightId,input.userId);
+}
+
 async function createRoundRows(input: {
   gameNightId: string;
   roundNumber: number;
