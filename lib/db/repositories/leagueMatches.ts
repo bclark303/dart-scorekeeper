@@ -10,7 +10,7 @@ import type {
   LeagueMatchTeamSummary,
 } from "@/lib/league/matchContracts";
 import { legsNeededToWin } from "@/lib/league/matchFormat";
-import { evaluateX01Turn, X01RuleError } from "@/lib/x01Engine";
+import { evaluateX01Turn, X01RuleError , completeUnenteredDarts} from "@/lib/x01Engine";
 import { getDatabase } from "../client";
 import {
   gameNightBoardPairings,
@@ -565,6 +565,10 @@ export async function submitLeagueMatchTurnAfterAuthorization(input: {
   if(currentMember.isDummy&&(scoreBefore<=100||input.scoreEntered>=scoreBefore))input={...input,scoreEntered:0,dartsThrown:3,darts:undefined,checkoutConfirmed:false};
   let evaluation;
   try {
+    if(input.darts!==undefined&&!currentMember.isDummy){
+      const darts=completeUnenteredDarts(input.darts,scoreBefore,context.session.finishRule==="double"?"double_out":"straight_out",i=>`${input.turnId}-miss-${i}`);
+      input={...input,darts,dartsThrown:darts.length as 1|2|3};
+    }
     evaluation = evaluateX01Turn({
       scoreBefore,
       scoreEntered: input.scoreEntered,
