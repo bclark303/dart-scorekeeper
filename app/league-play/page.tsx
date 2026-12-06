@@ -361,6 +361,7 @@ export default function LeaguePlayPage() {
                     <h2 className="mt-1 text-2xl font-black">Schedule, seasons & results</h2>
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <TaskCard href={`/game-night-templates?leagueId=${encodeURIComponent(activeLeagueId)}`} icon="⚙️" title="League Rules" description="Edit default dummy rules, match format and team settings for future nights at any time." emphasis="important" />
                     <TaskCard href="/game-nights" icon="📅" title="Schedule a Game Night" description="Create the next league night or open an existing one." />
                     <TaskCard href="/leagues" icon="🏆" title="League & Seasons" description="Change the league name, manage seasons, and review league setup." />
                     <TaskCard href="/game-nights/stats" icon="🏅" title="Standings & Results" description="Review Game Night results, high scores, and player highlights." />
