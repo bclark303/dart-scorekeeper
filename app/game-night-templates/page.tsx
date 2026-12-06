@@ -30,6 +30,7 @@ export default function GameNightTemplatesPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [savingDefault,setSavingDefault]=useState(false);
   const [loadedLeagueId,setLoadedLeagueId]=useState("");
+  const [loadingRules,setLoadingRules]=useState(false);
 
   const selectedLeague = leagues.find((league) => league.id === leagueId) ?? null;
   const canManage = selectedLeague?.membershipRole === "owner" || selectedLeague?.membershipRole === "admin";
@@ -48,6 +49,7 @@ export default function GameNightTemplatesPage() {
   }, []);
 
   const loadLeagueData = useCallback(async (selectedLeagueId: string) => {
+    setLoadingRules(true);
     setErrorMessage("");
     try {
       const nightsResponse = await fetch(`/api/leagues/game-nights?leagueId=${encodeURIComponent(selectedLeagueId)}`, { cache: "no-store" });
@@ -60,11 +62,11 @@ export default function GameNightTemplatesPage() {
       setDraft(first?.settings ?? DEFAULT_GAME_NIGHT_SETTINGS);
       const loaded=await loadTemplates(selectedLeagueId);
       const saved=loaded.find(t=>t.isDefault);
-      if(saved&&!requestedNight){setDraft(saved.settings);setSourceNightId("");}
+      if(saved&&!requestedNight){setDraft(saved.settings);setSourceNightId("league-default");}
       setLoadedLeagueId(selectedLeagueId);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Could not load template data.");
-    }
+    }finally{setLoadingRules(false);}
   }, [loadTemplates]);
 
   const loadLeagues = useCallback(async () => {
@@ -109,11 +111,12 @@ export default function GameNightTemplatesPage() {
       const response=await fetch("/api/leagues/game-night-templates",{method:existing?"PATCH":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(existing?{templateId:existing.id,settings:draft,isDefault:true}:{leagueId,name:templates.some(t=>t.name==="League defaults")?`League defaults ${Date.now()}`:"League defaults",settings:draft,isDefault:true})});
       const result=await response.json() as {template?:GameNightTemplateSummary;error?:string};
       if(!response.ok||!result.template)throw new Error(result.error??"Could not save league rules.");
-      await loadTemplates(leagueId,result.template.id);setStatusMessage("League defaults saved. New Game Nights inherit these rules; existing nights and results are unchanged.");
+      await loadTemplates(leagueId,result.template.id);setSourceNightId("league-default");setStatusMessage("League defaults saved. New Game Nights inherit these rules; existing nights and results are unchanged.");
     }catch(error){setErrorMessage(error instanceof Error?error.message:"Could not save league rules.");}finally{setSavingDefault(false);}
   }
   function chooseSource(id: string) {
     setSourceNightId(id);
+    if(id==="league-default"){setDraft(templates.find(t=>t.isDefault)?.settings??DEFAULT_GAME_NIGHT_SETTINGS);setStatusMessage("Using saved league defaults.");return;}
     const night = gameNights.find((item) => item.id === id);
     setDraft(night?.settings ?? DEFAULT_GAME_NIGHT_SETTINGS);
     setStatusMessage(id ? `Using rules from ${night?.name ?? "selected Game Night"}.` : "Using standard app defaults as the source.");
@@ -134,8 +137,8 @@ export default function GameNightTemplatesPage() {
 
       <section className="mb-6 rounded-2xl border border-[var(--color-panel-border)] bg-[var(--color-panel)] p-5">
         <div className="grid gap-4 md:grid-cols-2">
-          <label className="text-sm font-bold">League<select disabled={savingDefault||Boolean(leagueId&&loadedLeagueId!==leagueId)} value={leagueId} onChange={(event) => { setLeagueId(event.target.value); setLoadedLeagueId(""); setTemplates([]); setSelectedTemplateId(""); }} className="mt-2 w-full rounded-xl border border-[var(--color-panel-border)] bg-[var(--color-panel-soft)] px-3 py-3"><option value="">Select league</option>{leagues.map((league) => <option key={league.id} value={league.id}>{league.name}</option>)}</select></label>
-          <label className="text-sm font-bold">Rule source<select value={sourceNightId} onChange={(event) => chooseSource(event.target.value)} className="mt-2 w-full rounded-xl border border-[var(--color-panel-border)] bg-[var(--color-panel-soft)] px-3 py-3"><option value="">Standard app defaults</option>{gameNights.map((night) => <option key={night.id} value={night.id}>{night.name} · {night.seasonName}</option>)}</select></label>
+          <label className="text-sm font-bold">League<select disabled={savingDefault||loadingRules} value={leagueId} onChange={(event) => { setLeagueId(event.target.value); setLoadedLeagueId(""); setTemplates([]); setSelectedTemplateId(""); }} className="mt-2 w-full rounded-xl border border-[var(--color-panel-border)] bg-[var(--color-panel-soft)] px-3 py-3"><option value="">Select league</option>{leagues.map((league) => <option key={league.id} value={league.id}>{league.name}</option>)}</select></label>
+          <label className="text-sm font-bold">Rule source<select value={sourceNightId} onChange={(event) => chooseSource(event.target.value)} className="mt-2 w-full rounded-xl border border-[var(--color-panel-border)] bg-[var(--color-panel-soft)] px-3 py-3"><option value="">Standard app defaults</option>{templates.some(t=>t.isDefault)&&<option value="league-default">Saved league defaults</option>}{gameNights.map((night) => <option key={night.id} value={night.id}>{night.name} · {night.seasonName}</option>)}</select></label>
         </div>
         <p className="mt-3 text-xs text-[var(--color-text-muted)]">Edit defaults at any time, or load a previous night as a starting point. Saving defaults never changes an existing night.</p>
       </section>
