@@ -54,12 +54,13 @@ export default function GameNightTemplatesPage() {
       const nightsResult = (await nightsResponse.json()) as { gameNights?: GameNightSummary[]; error?: string };
       if (!nightsResponse.ok || !nightsResult.gameNights) throw new Error(nightsResult.error ?? "Could not load Game Nights.");
       setGameNights(nightsResult.gameNights);
-      const first = nightsResult.gameNights[0];
+      const requestedNight=nightsResult.gameNights.find(n=>n.id===new URLSearchParams(window.location.search).get("sourceNightId"));
+      const first = requestedNight??nightsResult.gameNights[0];
       setSourceNightId(first?.id ?? "");
       setDraft(first?.settings ?? DEFAULT_GAME_NIGHT_SETTINGS);
       const loaded=await loadTemplates(selectedLeagueId);
       const saved=loaded.find(t=>t.isDefault);
-      if(saved){setDraft(saved.settings);setSourceNightId("");}
+      if(saved&&!requestedNight){setDraft(saved.settings);setSourceNightId("");}
       setLoadedLeagueId(selectedLeagueId);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Could not load template data.");
@@ -133,7 +134,7 @@ export default function GameNightTemplatesPage() {
 
       <section className="mb-6 rounded-2xl border border-[var(--color-panel-border)] bg-[var(--color-panel)] p-5">
         <div className="grid gap-4 md:grid-cols-2">
-          <label className="text-sm font-bold">League<select value={leagueId} onChange={(event) => { setLeagueId(event.target.value); setTemplates([]); setSelectedTemplateId(""); }} className="mt-2 w-full rounded-xl border border-[var(--color-panel-border)] bg-[var(--color-panel-soft)] px-3 py-3"><option value="">Select league</option>{leagues.map((league) => <option key={league.id} value={league.id}>{league.name}</option>)}</select></label>
+          <label className="text-sm font-bold">League<select disabled={savingDefault||Boolean(leagueId&&loadedLeagueId!==leagueId)} value={leagueId} onChange={(event) => { setLeagueId(event.target.value); setLoadedLeagueId(""); setTemplates([]); setSelectedTemplateId(""); }} className="mt-2 w-full rounded-xl border border-[var(--color-panel-border)] bg-[var(--color-panel-soft)] px-3 py-3"><option value="">Select league</option>{leagues.map((league) => <option key={league.id} value={league.id}>{league.name}</option>)}</select></label>
           <label className="text-sm font-bold">Rule source<select value={sourceNightId} onChange={(event) => chooseSource(event.target.value)} className="mt-2 w-full rounded-xl border border-[var(--color-panel-border)] bg-[var(--color-panel-soft)] px-3 py-3"><option value="">Standard app defaults</option>{gameNights.map((night) => <option key={night.id} value={night.id}>{night.name} · {night.seasonName}</option>)}</select></label>
         </div>
         <p className="mt-3 text-xs text-[var(--color-text-muted)]">Edit defaults at any time, or load a previous night as a starting point. Saving defaults never changes an existing night.</p>
@@ -141,7 +142,7 @@ export default function GameNightTemplatesPage() {
 
       {leagueId && loadedLeagueId===leagueId && <div className="space-y-6">
         <fieldset disabled={!canManage||savingDefault} className="min-w-0 border-0 p-0"><GameNightRulesPanel settings={draft} setSettings={setDraft} disabled={!canManage||savingDefault} onSave={()=>void saveDefaults()} saveLabel="Save League Defaults" defaultsMode /></fieldset>
-        <section className="rounded-2xl border border-[var(--color-panel-border)] bg-[var(--color-panel)] p-5"><h2 className="text-xl font-bold">Source Rule Snapshot</h2><div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{Object.entries(summary).map(([key, value]) => <div key={key} className="rounded-xl bg-[var(--color-panel-soft)] p-3"><div className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">{key}</div><div className="mt-1 font-bold capitalize">{value}</div></div>)}</div></section>
+        <section className="rounded-2xl border border-[var(--color-panel-border)] bg-[var(--color-panel)] p-5"><h2 className="text-xl font-bold">Rule Summary</h2><div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{Object.entries(summary).map(([key, value]) => <div key={key} className="rounded-xl bg-[var(--color-panel-soft)] p-3"><div className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">{key}</div><div className="mt-1 font-bold capitalize">{value}</div></div>)}</div></section>
         <GameNightTemplateManager leagueId={leagueId} templates={templates} selectedTemplateId={selectedTemplateId} settings={draft} canManage={Boolean(canManage)} disabled={savingDefault} onSelect={setSelectedTemplateId} onApply={setDraft} onReload={async (preferredId) => { await loadTemplates(leagueId, preferredId); }} onMessage={(message) => { setErrorMessage(""); setStatusMessage(message); }} onError={(message) => { setStatusMessage(""); setErrorMessage(message); }} />
       </div>}
     </main>
