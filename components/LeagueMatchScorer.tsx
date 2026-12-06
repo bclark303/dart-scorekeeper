@@ -89,6 +89,7 @@ export function LeagueMatchScorer({
     );
     return calculateConfiguredDummyTurn({
       dummyScore: match.dummyScore,
+      remainingScore: currentTeam.score,
       partnerTurn: partnerTurn
         ? {
             scoreEntered: partnerTurn.scoreEntered,
@@ -477,7 +478,7 @@ export function LeagueMatchScorer({
                 isCurrentThrowerDummy={currentMember.isDummy}
                 dummyScore={automaticDummyTurn?.scoreEntered ?? 0}
                 submitDummyScore={() => automaticDummyTurn
-                  ? void sendScore(automaticDummyTurn.scoreEntered, automaticDummyTurn.dartsThrown, true)
+                  ? void sendScore(automaticDummyTurn.scoreEntered, automaticDummyTurn.dartsThrown, false)
                   : undefined}
               />
             </div>
@@ -485,7 +486,7 @@ export function LeagueMatchScorer({
             <div className="mt-5 rounded-xl border border-[var(--color-panel-border)] bg-[var(--color-panel-soft)] p-4">
               <div className="font-bold">Automatic dummy turn</div>
               <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-                {automaticDummyTurn?.rule === "fixed"
+                {currentTeam.score<=100 ? "Dummy scoring disabled at 100 or below. Submit zero to pass the turn." : automaticDummyTurn?.rule === "fixed"
                   ? `Fixed league rule: ${automaticDummyTurn.scoreEntered} points per dummy turn.`
                   : "Half of the most recent real teammate turn in this leg, calculated per dart and rounded down. Misses remain zero."}
               </p>
@@ -497,7 +498,7 @@ export function LeagueMatchScorer({
                 type="button"
                 disabled={working || !automaticDummyTurn}
                 onClick={() => automaticDummyTurn
-                  ? void sendScore(automaticDummyTurn.scoreEntered, automaticDummyTurn.dartsThrown, true)
+                  ? void sendScore(automaticDummyTurn.scoreEntered, automaticDummyTurn.dartsThrown, false)
                   : undefined}
                 className="mt-3 rounded-xl bg-[var(--color-primary)] px-5 py-3 font-bold text-white disabled:opacity-50"
               >
