@@ -364,5 +364,13 @@ const checkoutSuggestions: Record<number, string> = {
 };
 
 export function getCheckoutSuggestion(score: number): string | null {
-    return checkoutSuggestions[score] ?? null;
+    if(!Number.isInteger(score)||score<2||score>170)return null;
+    if(checkoutSuggestions[score])return checkoutSuggestions[score];
+    // Odd finishes below 40 and any omitted valid two/three-dart routes.
+    const doubles=[...Array.from({length:20},(_,i)=>({label:`D${20-i}`,score:2*(20-i)})),{label:"Bull",score:50}];
+    const setup=[...Array.from({length:20},(_,i)=>({label:`T${20-i}`,score:3*(20-i)})),...Array.from({length:20},(_,i)=>({label:String(20-i),score:20-i})),{label:"25",score:25},{label:"Bull",score:50},...doubles];
+    for(const d of doubles){if(d.score===score)return d.label;}
+    for(const d of doubles){const a=setup.find(x=>x.score+d.score===score);if(a)return `${a.label} ${d.label}`;}
+    for(const d of doubles){for(const a of setup){const b=setup.find(x=>a.score+x.score+d.score===score);if(b)return `${a.label} ${b.label} ${d.label}`;}}
+    return null;
 }
