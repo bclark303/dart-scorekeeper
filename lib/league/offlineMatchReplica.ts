@@ -6,7 +6,7 @@ import type {
   LeagueMatchTeamSummary,
 } from "@/lib/league/matchContracts";
 import { legsNeededToWin } from "@/lib/league/matchFormat";
-import { evaluateX01Turn } from "@/lib/x01Engine";
+import { completeUnenteredDarts, evaluateX01Turn } from "@/lib/x01Engine";
 
 function startingMemberIndex(legNumber: number, team: LeagueMatchTeamSummary) {
   return (legNumber - 1) % team.members.length;
@@ -85,6 +85,10 @@ function applyScore(
   if (!currentMember) throw new Error("Current thrower could not be resolved.");
 
   if(currentMember.isDummy&&(currentTeam.score<=100||request.scoreEntered>=currentTeam.score))request={...request,scoreEntered:0,dartsThrown:3,darts:undefined,checkoutConfirmed:false};
+  if(request.darts!==undefined&&!currentMember.isDummy){
+    const darts=completeUnenteredDarts(request.darts,currentTeam.score,match.finishRule==="double"?"double_out":"straight_out",i=>`${request.turnId}-miss-${i}`);
+    request={...request,darts,dartsThrown:darts.length as 1|2|3};
+  }
   const evaluation = evaluateX01Turn({
     scoreBefore: currentTeam.score,
     scoreEntered: request.scoreEntered,
