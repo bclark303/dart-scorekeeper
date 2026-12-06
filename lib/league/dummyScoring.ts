@@ -69,7 +69,16 @@ export function calculateHalfActualDummyTurn(
 export function calculateConfiguredDummyTurn(input: {
   dummyScore: number;
   partnerTurn: DummyPartnerTurn | null;
+  remainingScore?: number;
 }): CalculatedDummyTurn {
+  const calculated = calculateUnrestrictedDummyTurn(input);
+  if(input.remainingScore !== undefined && (input.remainingScore <= 100 || calculated.scoreEntered >= input.remainingScore)) {
+    return {...calculated,scoreEntered:0,dartsThrown:3,perDartScores:[0,0,0]};
+  }
+  return calculated;
+}
+
+function calculateUnrestrictedDummyTurn(input:{dummyScore:number;partnerTurn:DummyPartnerTurn|null}):CalculatedDummyTurn {
   if (getDummyScoringRule(input.dummyScore) === "fixed") {
     const scoreEntered = Math.max(1, Math.min(180, Math.floor(input.dummyScore)));
     return {
