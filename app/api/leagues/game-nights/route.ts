@@ -1,3 +1,4 @@
+import { updateLiveDummyScoreForUser } from "@/lib/db/repositories/gameNightFixtures";
 import { getRequestSession } from "@/lib/auth/server";
 import {
   assignGameNightPhysicalBoardsForUser,
@@ -221,6 +222,7 @@ export async function POST(request: Request) {
 }
 
 type PatchBody =
+  | { action: "liveDummyScore"; gameNightId:string; dummyScore:number }
   | { action: "settings"; gameNightId: string; settings: GameNightSettingsSummary }
   | { action: "attendance"; gameNightId: string; leaguePlayerId: string; checkedIn: boolean; duesStatus: GameNightDuesStatus }
   | { action: "prepareTeams"; gameNightId: string }
@@ -247,6 +249,7 @@ export async function PATCH(request: Request) {
   if (!input.gameNightId) return noStoreJson({ error: "gameNightId is required." }, { status: 400 });
 
   try {
+    if(input.action==="liveDummyScore")return noStoreJson(await gameNightPayload(updateLiveDummyScoreForUser({gameNightId:input.gameNightId,userId:authState.user.id,dummyScore:input.dummyScore})));
     if (input.action === "settings") {
       const settings = resolveGameNightSettings(input.settings);
       if (!validSettings(settings)) return noStoreJson({ error: "Game-night settings are invalid." }, { status: 400 });
